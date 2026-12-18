@@ -1,5 +1,5 @@
 # Duckgram fix — Linux / snap
-
+<h3>Duckgram_fix-linux (beta test) 𝐈𝐭 𝐢𝐬 𝐮𝐬𝐞𝐝 𝐚𝐬 𝐫𝐞𝐟𝐞𝐫𝐞𝐧𝐜𝐞 𝐦𝐚𝐭𝐞𝐫𝐢𝐚𝐥 𝐚𝐧𝐝 𝐢𝐬 𝐧𝐨𝐭 𝐢𝐧𝐭𝐞𝐧𝐝𝐞𝐝 𝐟𝐨𝐫 𝐠𝐞𝐧𝐞𝐫𝐚𝐥 𝐮𝐬𝐞.<h3/>
 Linux-порт Duckgram fix. Назначение то же, что у Windows-версии: когда провайдер
 блокирует IP-адреса дата-центров Telegram, программа находит доступный адрес и
 прописывает его для доменов Telegram Web в `/etc/hosts`.
