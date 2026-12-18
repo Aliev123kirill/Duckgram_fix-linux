@@ -1,0 +1,62 @@
+name: duckgram-fix
+title: Duckgram fix
+base: core24
+version: '1.1.0'
+summary: Restore access to web.telegram.org via /etc/hosts
+description: |
+  Duckgram fix is a local workaround for networks that block Telegram
+  data-centre IP addresses used by web.telegram.org.
+
+  The tool resolves Telegram web hostnames, scans the official Telegram
+  IPv4 ranges (TCP :443), verifies the TLS certificate and the real /k/
+  page, and pins the working address for web + WebSocket hostnames in
+  /etc/hosts.
+
+  It also excludes the Telegram hostnames from Firefox DoH so that the
+  browser really uses /etc/hosts, while keeping Secure DNS enabled for all
+  other sites. No proxy, VPN or firewall is configured. Changes use the
+  "# duckgram" marker and can be removed cleanly.
+
+  Classic confinement is required because the program must write to
+  /etc/hosts. This snap is intended for local/self-hosted installation
+  (snap install --dangerous --classic), not for the public Store.
+
+grade: stable
+confinement: classic
+icon: snap/gui/icon.svg
+
+parts:
+  duckgram:
+    plugin: nil
+    source: .
+    override-build: |
+      set -eu
+      SRC="${CRAFT_PART_SRC:-$SNAPCRAFT_PART_SRC}"
+      DEST="${CRAFT_PART_INSTALL:-$SNAPCRAFT_PART_INSTALL}"
+      install -d "$DEST/bin" "$DEST/share/duckgram/lists"
+      install -d "$DEST/usr/share/icons/hicolor/scalable/apps"
+      install -m 0755 "$SRC/bin/duckgram-fix" "$DEST/bin/duckgram-fix"
+      install -m 0755 "$SRC/bin/duckgram-fix-gui" "$DEST/bin/duckgram-fix-gui"
+      install -m 0644 "$SRC/duckgram/duckgram.py" "$DEST/share/duckgram/duckgram.py"
+      install -m 0644 "$SRC/duckgram/gui.py" "$DEST/share/duckgram/gui.py"
+      install -m 0644 "$SRC/snap/gui/icon.svg" \
+        "$DEST/usr/share/icons/hicolor/scalable/apps/duckgram-fix.svg"
+      if [ -f "$SRC/duckgram-ip.cfg" ]; then
+        install -m 0644 "$SRC/duckgram-ip.cfg" "$DEST/share/duckgram/duckgram-ip.cfg"
+      fi
+      cp -a "$SRC/lists/." "$DEST/share/duckgram/lists/"
+    stage-packages:
+      - python3
+      - python3-tk
+      - ca-certificates
+
+apps:
+  duckgram-fix:
+    command: bin/duckgram-fix
+  duckgram-fix-gui:
+    command: bin/duckgram-fix-gui
+    desktop: snap/gui/duckgram-fix-gui.desktop
+    plugs:
+      - desktop
+      - x11
+      - wayland

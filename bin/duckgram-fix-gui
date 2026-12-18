@@ -1,0 +1,9 @@
+#!/bin/sh
+# Launch the graphical Duckgram fix front-end.
+set -eu
+
+DUCKGRAM_GUI=1
+export DUCKGRAM_GUI
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$HERE/duckgram-fix" "$@"

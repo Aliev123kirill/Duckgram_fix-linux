@@ -1,0 +1,102 @@
+#!/bin/sh
+# Duckgram fix launcher.
+# Inside the snap: use the Python runtime staged into the snap.
+# From a source checkout: fall back to the host python3.
+set -eu
+
+if [ "${DUCKGRAM_GUI:-0}" = "1" ]; then
+    APP_NAME="gui.py"
+else
+    APP_NAME="duckgram.py"
+fi
+
+if [ -n "${SNAP:-}" ]; then
+    APP="$SNAP/share/duckgram/$APP_NAME"
+
+    # Prefer the Python staged into the snap. If snapcraft omitted it because
+    # the base already provides Python (as core24 does), use the base runtime.
+    # Falling back to the host python3 is the last resort.
+    PY=""
+    for candidate in "$SNAP"/usr/bin/python3 "$SNAP"/usr/bin/python3.* \
+                     /snap/core24/current/usr/bin/python3 \
+                     /snap/core24/current/usr/bin/python3.*; do
+        if [ -x "$candidate" ]; then
+            PY="$candidate"
+            break
+        fi
+    done
+    [ -n "$PY" ] || PY=python3
+
+    # python3-tk is staged into the snap, but the full standard library may
+    # come from the base snap. Add the staged Python directories to the module
+    # search path, and set PYTHONHOME only when the staged stdlib is complete.
+    PYTHONPATH_EXTRA=""
+    for pylib in "$SNAP"/usr/lib/python3.*; do
+        if [ -d "$pylib" ]; then
+            PYTHONPATH_EXTRA="${PYTHONPATH_EXTRA:+$PYTHONPATH_EXTRA:}$pylib"
+            if [ -d "$pylib/lib-dynload" ]; then
+                PYTHONPATH_EXTRA="$PYTHONPATH_EXTRA:$pylib/lib-dynload"
+            fi
+            if [ -d "$pylib/encodings" ]; then
+                PYTHONHOME="$SNAP/usr"
+                export PYTHONHOME
+            fi
+        fi
+    done
+    if [ -n "$PYTHONPATH_EXTRA" ]; then
+        PYTHONPATH="$PYTHONPATH_EXTRA${PYTHONPATH:+:$PYTHONPATH}"
+        export PYTHONPATH
+    fi
+
+    # Python and its shared libraries are staged into the snap. Add their
+    # directories explicitly (classic snaps normally get this from snapd,
+    # but being explicit makes the launcher robust on any distro).
+    LIBDIRS=""
+    for dir in "$SNAP"/usr/lib/*-linux-gnu "$SNAP"/lib/*-linux-gnu "$SNAP/usr/lib" "$SNAP/lib"; do
+        if [ -d "$dir" ]; then
+            LIBDIRS="${LIBDIRS:+$LIBDIRS:}$dir"
+        fi
+    done
+    if [ -n "$LIBDIRS" ]; then
+        LD_LIBRARY_PATH="$LIBDIRS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export LD_LIBRARY_PATH
+    fi
+
+    # Tk looks for its Tcl/Tk scripts at compile-time host paths. Point it at
+    # the copies staged in the snap, otherwise the GUI fails on hosts that
+    # have no tk8.6 package installed.
+    if [ -d "$SNAP/usr/share/tcltk/tcl8.6" ]; then
+        TCL_LIBRARY="$SNAP/usr/share/tcltk/tcl8.6"
+        export TCL_LIBRARY
+    fi
+    if [ -d "$SNAP/usr/share/tcltk/tk8.6" ]; then
+        TK_LIBRARY="$SNAP/usr/share/tcltk/tk8.6"
+        export TK_LIBRARY
+    fi
+
+    # Prefer the host trust store (it may contain corporate/private CAs), then
+    # the ca-certificates bundle staged into the snap as a fallback.
+    if [ -r /etc/ssl/certs/ca-certificates.crt ]; then
+        SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+        export SSL_CERT_FILE
+    elif [ -r /etc/pki/tls/certs/ca-bundle.crt ]; then
+        SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt
+        export SSL_CERT_FILE
+    elif [ -f "$SNAP/etc/ssl/certs/ca-certificates.crt" ]; then
+        SSL_CERT_FILE="$SNAP/etc/ssl/certs/ca-certificates.crt"
+        export SSL_CERT_FILE
+    fi
+else
+    HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    APP="$HERE/../duckgram/$APP_NAME"
+    PY=python3
+fi
+
+if ! command -v "$PY" >/dev/null 2>&1 && [ ! -x "$PY" ]; then
+    echo "duckgram-fix: python3 not found" >&2
+    exit 127
+fi
+
+PYTHONUNBUFFERED=1
+export PYTHONUNBUFFERED
+exec "$PY" "$APP" "$@"
